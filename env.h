@@ -1,29 +1,18 @@
-// Ceu: the environment of pico, included by the generated code.
+// Ceu: the main loop of pico, and the conversions of records, included by
+// `env.ceu`.
 
 #include <stdio.h>
 #include <stdlib.h>
-#include "pico.h"
 
-enum { EVT_clock = EVT_ENV, EVT_draw };
-typedef long Ceu_clock;         // microseconds since the previous frame
-
-// A call with a record `[...]` is a macro, which gives the record its type.
-
-typedef struct { const char* path; }            Ceu_Image;
-typedef struct { char mode; float x, y, w, h; } Ceu_Rect;
-
-static Pico_Layer* ceu_layer_image (Ceu_Image i) {
-    return pico_layer_image(NULL, i.path);
+static void ceu_open (Ceu_App app) {
+    Pico_App a = { .title=app.title, .dim={app.dim.mode, {app.dim.w,app.dim.h}} };
+    pico_open(&a);
 }
 
 static void ceu_draw_layer (Pico_Layer* layer, Ceu_Rect r) {
     Pico_Rel_Rect rect = { r.mode, {r.x,r.y,r.w,r.h}, PICO_ANCHOR_C };
     pico_output_draw_layer(layer, &rect);
 }
-
-#define pico_open(...)                pico_open(&(Pico_App) __VA_ARGS__)
-#define pico_layer_image(...)         ceu_layer_image((Ceu_Image) __VA_ARGS__)
-#define pico_output_draw_layer(l,...) ceu_draw_layer(l, (Ceu_Rect) __VA_ARGS__)
 
 // Each frame emits the time, and then `:draw`, between a clear and a present.
 // For tests, CEU_FRAMES=n:ms:path runs `n` frames of `ms` each, with no wait,
