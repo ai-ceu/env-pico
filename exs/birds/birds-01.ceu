@@ -5,8 +5,8 @@ pico.open &[
     dim   = ['!', w=640, h=480],
 ]
 
-pin up = pico.layer.image <- [ path="res/bird-up.png" ]
-pin dn = pico.layer.image <- [ path="res/bird-dn.png" ]
+own up = pico.layer.image <- [ path="res/bird-up.png" ]
+own dn = pico.layer.image <- [ path="res/bird-dn.png" ]
 
 task Bird (y :float, speed :float) -> :never {
     var xx  = 0.0
