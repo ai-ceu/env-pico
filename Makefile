@@ -1,10 +1,10 @@
 # make SRC=exs/birds/birds-00.ceu        compiles to build/birds-00
 # make SRC=exs/birds/birds-00.ceu run    and runs it
 #
-# PICO_DIR is the directory `c` of a clone of https://github.com/ia-atmos/env-pico
+# PICO_DIR is the C library (pico-sdl), in `c/`, as in https://github.com/ia-atmos/env-pico
 
 LANG_DIR ?= ../lang
-PICO_DIR ?= ../../ia-atmos/env-pico/c
+PICO_DIR ?= c
 SRC      ?= exs/birds/birds-00.ceu
 
 OUT = build/$(basename $(notdir $(SRC)))

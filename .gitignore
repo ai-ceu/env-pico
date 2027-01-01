@@ -1,1 +1,6 @@
 build/
+*.o
+c/src/libpico-sdl.a
+c/doc/html/
+c/tst/out/*
+!c/tst/out/.gitkeep

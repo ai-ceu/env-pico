@@ -1,0 +1,16 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Build pico-sdl program",
+            "type": "shell",
+            "command": "gcc ${workspaceFolder}/src/pico.c ${workspaceFolder}/src/hash.c ${workspaceFolder}/src/dir.c ${file} -o ${fileDirname}/${fileBasenameNoExtension} -DSDL_MAIN_HANDLED -lmingw32 -lSDL2main -lSDL2 -lSDL2_gfx -lSDL2_image -lSDL2_ttf -lSDL2_mixer",
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            },
+            "isBackground": false,
+            "problemMatcher": []
+        }
+    ]
+}

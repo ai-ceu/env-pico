@@ -1,0 +1,55 @@
+#!/bin/sh
+
+VERSION=v0.7
+
+if [ "$1" = --version ]; then
+    echo pico-sdl $VERSION
+    exit 0
+fi
+
+if [ $# -eq 0 ] || [ "$1" = --help ]; then
+    echo "Usage: pico-sdl [options] <file.c>"
+    echo ""
+    echo "Options:"
+    echo "  --help       Show this help"
+    echo "  --version    Show version"
+    exit 0
+fi
+
+PICO=$(dirname $(realpath "$0"))    # /x/y/
+
+VALGRIND="valgrind -q --leak-check=full --show-leak-kinds=all \
+            --errors-for-leak-kinds=all --track-origins=yes \
+            --suppressions=$PICO/valgrind.supp --error-exitcode=1"
+#VALGRIND=
+
+DIR=$(dirname -- "$1")              # /a/b/c/
+EXE=$(basename -- "$1")             # d.c
+EXE="${EXE%.*}.exe"                 # d.exe
+
+# PICO_CHECK_INT defaults to enabled, set to empty to disable
+# PICO_CHECK_ASR defaults to disabled, set to any value to enable
+DEFINES=""
+if [ "${PICO_CHECK_INT-1}" != "" ]; then
+    DEFINES="$DEFINES -DPICO_CHECK_INT"
+fi
+if [ -n "$PICO_CHECK_ASR" ]; then
+    DEFINES="$DEFINES -DPICO_CHECK_ASR"
+fi
+#echo $PICO, $DIR, $EXE
+
+make -C "$PICO" lib >/dev/null || exit 1
+
+gcc -Wall -Werror -g -o "$DIR/$EXE" "$1" \
+    -I "$PICO/src"               \
+    $DEFINES                     \
+    -L "$PICO/src" -lpico-sdl    \
+    -lm -lSDL2 -lSDL2_ttf -lSDL2_image -lSDL2_mixer -lSDL2_gfx \
+        || exit 1
+
+cd $DIR/
+if [ -n "$PICO_TESTS" ]; then
+    PICO_VALGRIND=1 $VALGRIND "./$EXE"
+else
+    "./$EXE"
+fi

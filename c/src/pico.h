@@ -1,0 +1,996 @@
+#ifndef PICO_H
+#define PICO_H
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdio.h>
+#include <assert.h>
+#include <SDL2/SDL.h>
+#include <SDL2/SDL_events.h>
+#include "keys.h"
+
+///////////////////////////////////////////////////////////////////////////////
+// anchors
+///////////////////////////////////////////////////////////////////////////////
+
+#define PICO_ANCHOR_LEFT   0
+#define PICO_ANCHOR_CENTER 0.5
+#define PICO_ANCHOR_RIGHT  1
+#define PICO_ANCHOR_TOP    0
+#define PICO_ANCHOR_MIDDLE 0.5
+#define PICO_ANCHOR_BOTTOM 1
+
+typedef SDL_FPoint Pico_Anchor;
+
+extern const Pico_Anchor PICO_ANCHOR_X;
+extern const Pico_Anchor PICO_ANCHOR_C;
+extern const Pico_Anchor PICO_ANCHOR_NW;
+extern const Pico_Anchor PICO_ANCHOR_N;
+extern const Pico_Anchor PICO_ANCHOR_NE;
+extern const Pico_Anchor PICO_ANCHOR_E;
+extern const Pico_Anchor PICO_ANCHOR_SE;
+extern const Pico_Anchor PICO_ANCHOR_S;
+extern const Pico_Anchor PICO_ANCHOR_SW;
+extern const Pico_Anchor PICO_ANCHOR_W;
+
+///////////////////////////////////////////////////////////////////////////////
+// events
+///////////////////////////////////////////////////////////////////////////////
+
+typedef enum PICO_EVENT {
+    PICO_EVENT_ANY               = -1,
+    PICO_EVENT_NONE              =  0,
+    PICO_EVENT_QUIT,
+    PICO_EVENT_WINDOW_RESIZE,
+    PICO_EVENT_KEY_DN,
+    PICO_EVENT_KEY_UP,
+    PICO_EVENT_MOUSE_MOTION,
+    PICO_EVENT_MOUSE_BUTTON_DN,
+    PICO_EVENT_MOUSE_BUTTON_UP,
+} PICO_EVENT;
+
+typedef struct {
+    int key;
+    unsigned ctrl  : 1;
+    unsigned shift : 1;
+    unsigned alt   : 1;
+    unsigned caps  : 1;     // Caps Lock is on
+} Pico_Keyboard;
+
+typedef struct {
+    char mode;              // '!', '%', '#'
+    float x, y;
+    Pico_Anchor anchor;
+    unsigned left   : 1;
+    unsigned right  : 1;
+    unsigned middle : 1;
+} Pico_Mouse;
+
+typedef struct {
+    PICO_EVENT type;
+    union {
+        struct { int w, h; } window;
+        Pico_Keyboard        keyboard;
+        Pico_Mouse           mouse;
+    };
+} Pico_Event;
+
+///////////////////////////////////////////////////////////////////////////////
+// colors
+///////////////////////////////////////////////////////////////////////////////
+
+/// @brief RGBA color with per-pixel alpha channel.
+typedef struct {
+    Uint8 r;
+    Uint8 g;
+    Uint8 b;
+    Uint8 a;
+} Pico_Color;
+
+extern const Pico_Color PICO_COLOR_BLACK;
+extern const Pico_Color PICO_COLOR_WHITE;
+extern const Pico_Color PICO_COLOR_GRAY;
+extern const Pico_Color PICO_COLOR_SILVER;
+extern const Pico_Color PICO_COLOR_RED;
+extern const Pico_Color PICO_COLOR_GREEN;
+extern const Pico_Color PICO_COLOR_BLUE;
+extern const Pico_Color PICO_COLOR_YELLOW;
+extern const Pico_Color PICO_COLOR_CYAN;
+extern const Pico_Color PICO_COLOR_MAGENTA;
+extern const Pico_Color PICO_COLOR_ORANGE;
+extern const Pico_Color PICO_COLOR_PURPLE;
+extern const Pico_Color PICO_COLOR_PINK;
+extern const Pico_Color PICO_COLOR_BROWN;
+extern const Pico_Color PICO_COLOR_LIME;
+extern const Pico_Color PICO_COLOR_TEAL;
+extern const Pico_Color PICO_COLOR_NAVY;
+extern const Pico_Color PICO_COLOR_MAROON;
+extern const Pico_Color PICO_COLOR_OLIVE;
+
+extern const Pico_Color PICO_COLOR_TRANSPARENT;
+
+/// @example init.c
+/// @example delay.c
+/// @example event.c
+/// @example event_timeout.c
+/// @example event_loop.c
+
+/// @defgroup Types
+/// @brief Types, Enums, and Defines.
+/// @{
+///
+#define PICO_TITLE "pico-SDL"
+#define PICO_DIM_PHY ((Pico_Abs_Dim) {500,500})
+#define PICO_DIM_LOG ((Pico_Abs_Dim) {100,100})
+#define PICO_HASH_BUK  128
+
+/// @brief Asserts condition and shows SDL error on failure.
+/// @param x condition to assert
+#define pico_assert(x)  \
+    if (!(x)) {         \
+        fprintf(stderr,"%s\n",SDL_GetError()); assert(0 && "SDL ERROR"); \
+    }
+
+#define pico_assert_0(x) pico_assert((x) == 0)
+#define pico_assert_X(x) pico_assert((x) != NULL)
+
+/// @brief Opaque layer handle: a texture plus its pencil, effect and
+/// scene state. Created by `pico_layer_*`, released by @ref pico_layer_free.
+typedef struct Pico_Layer Pico_Layer;
+
+/// @brief Opaque font handle. Created by @ref pico_font_load, released by
+/// @ref pico_font_free.
+typedef struct Pico_Font Pico_Font;
+
+/// @brief Opaque sound handle. Created by @ref pico_sound_load, released
+/// by @ref pico_sound_free.
+typedef struct Pico_Sound Pico_Sound;
+
+typedef struct {
+    float w;
+    float h;
+} SDL_FDim;
+
+typedef SDL_Rect  Pico_Abs_Rect;
+typedef SDL_Point Pico_Abs_Pos;
+
+typedef struct {
+    int w;
+    int h;
+} Pico_Abs_Dim;
+
+// MODES:
+// '!': raw (pixels)
+// '%': pct (0.0-1.0)
+// '#': tile (1-indexed grid coordinates)
+// '*': mix  (TODO)
+// '?': unk/err
+
+typedef struct Pico_Rel_Rect {
+    char mode;
+    struct {
+        float x, y;
+        float w, h;
+    };
+    Pico_Anchor anchor;
+} Pico_Rel_Rect;
+
+typedef struct {
+    char mode;
+    struct {
+        float w, h;
+    };
+} Pico_Rel_Dim;
+
+typedef struct {
+    char mode;
+    struct {
+        float x, y;
+    };
+    Pico_Anchor anchor;
+} Pico_Rel_Pos;
+
+typedef enum {
+    PICO_STYLE_FILL, PICO_STYLE_STROKE
+} PICO_STYLE;
+
+typedef struct {
+    Pico_Abs_Dim dim;
+    int fps;
+    int frame;
+    int done;
+} Pico_Video;
+
+typedef enum {
+    PICO_FLIP_NONE       = SDL_FLIP_NONE,
+    PICO_FLIP_HORIZONTAL = SDL_FLIP_HORIZONTAL,
+    PICO_FLIP_VERTICAL   = SDL_FLIP_VERTICAL,
+    PICO_FLIP_BOTH       = SDL_FLIP_HORIZONTAL | SDL_FLIP_VERTICAL,
+} PICO_FLIP;
+
+/// @brief How a layer is placed in its target (`scene.dst`) when their
+/// proportions differ.
+typedef enum {
+    PICO_FIT_STRETCH,   ///< fills the target, deformed (default)
+    PICO_FIT_BARS       ///< largest rect with the proportion of the
+                        ///< layer (`scene.src`), centered; the rest
+                        ///< of the target shows the parent (bars)
+} PICO_FIT;
+
+typedef struct {
+    int         angle;
+    Pico_Anchor anchor;
+} Pico_Rot;
+
+/// @brief The part of the pencil for shapes (rect, oval, tri, poly).
+typedef struct {
+    PICO_STYLE    style;        // fill or stroke (default: fill)
+} Pico_Pencil_Shape;
+
+/// @brief The part of the pencil for text.
+typedef struct {
+    Pico_Font*    font;         // NULL = built-in font
+    int           smooth;       // smooth edges (default: 0)
+    int           bold;         // bold, from the same font (default: 0)
+    int           italic;       // italic, from the same font (default: 0)
+} Pico_Pencil_Text;
+
+/// @brief The pencil of a layer: its color applies to every drawing.
+typedef struct {
+    Pico_Color        color;
+    Pico_Pencil_Shape shape;
+    Pico_Pencil_Text  text;
+} Pico_Layer_Pencil;
+
+typedef struct {
+    unsigned char alpha;
+    Pico_Color    color;
+    PICO_FLIP     flip;
+    int           grid;
+    Pico_Rot      rotate;
+} Pico_Layer_Effect;
+
+typedef struct {
+    int           clear;
+    Pico_Abs_Dim  dim;
+    Pico_Abs_Dim  tile;
+    Pico_Rel_Rect dst;
+    Pico_Rel_Rect src;
+    Pico_Rel_Rect clip;
+    PICO_FIT      fit;
+} Pico_Layer_Scene;
+
+/// @brief State of the application: its OS window and the screen.
+/// `dim` is the size of the window (the dim of the window layer): in
+/// pico_open, the window and the world are both created with it; in
+/// pico_set_app, it resizes the window only. In pixels ('!'), or a
+/// fraction of the display ('%': of the primary display in pico_open,
+/// of the window's display in pico_set_app; a missing w or h follows the
+/// proportion of the display). A zero dim keeps the default (pico_open:
+/// a 500x500 window, a 100x100 world) or the current size
+/// (pico_set_app). pico_get_app gives it in pixels.
+/// `screen` is read-only (the size of the display, fullscreen or not):
+/// pico_open and pico_set_app ignore it.
+typedef struct {
+    int          fs;
+    int          show;
+    const char*  title;
+    Pico_Abs_Dim screen;
+    Pico_Rel_Dim dim;
+} Pico_App;
+
+/// @}
+
+/// @defgroup Init
+/// @brief Functions and values used in initialization.
+/// @{
+
+/// @brief Opens pico: initializes the library and creates the window.
+/// @include init.c
+/// @param win initial window state (fs, show, title, dim), or NULL for the
+///            defaults (windowed, shown, PICO_TITLE). With `show=0` the
+///            window is created hidden; a NULL title uses PICO_TITLE.
+/// @sa pico_close
+void pico_open (const Pico_App* win);
+
+/// @brief Closes pico: destroys the window and terminates the library.
+/// Releases every resource still alive: those loaded implicitly by
+/// path or content (`pico_output_draw_image`, `pico_output_draw_text`,
+/// `pico_output_draw_video`, `pico_output_sound_path`,
+/// `pico_set_pencil_text_font_path`), and those created explicitly and not
+/// yet freed (`pico_layer_*`, `pico_font_load`, `pico_sound_load`).
+/// Every handle is invalid afterwards. The automatic exit on window
+/// close (see @ref pico_set_aids) goes through this same call.
+/// @sa pico_open
+void pico_close (void);
+
+/// @brief Pushes a quit event.
+void pico_quit (void);
+
+/// @}
+
+/// @defgroup Input
+/// @brief Event handling.
+/// @{
+
+/// @brief Stops the program until the given number of milliseconds have passed.
+/// Equivalent to `pico_input_event_timeout(NULL, PICO_EVENT_NONE, ms)`.
+/// @include delay.c
+/// @param ms milliseconds to wait
+/// @return elapsed time in milliseconds (delta time)
+int pico_input_delay (int ms);
+
+/// @brief Stops the program until a matching event occurs.
+/// Equivalent to `pico_input_event_timeout(evt, type, -1)`.
+/// @include event.c
+/// @param evt where to save the event data, or NULL to ignore
+/// @param type type of event to wait for (PICO_EVENT_ANY for any)
+/// @return elapsed time in milliseconds (delta time)
+/// @sa pico_input_event_timeout
+int pico_input_event (Pico_Event* evt, int type);
+
+/// @brief As pico_input_event, but waits at most `max` milliseconds.
+/// In expert mode, a wait that ends at `max` (or by pico_input_wake) before
+/// the deadline of the frame is no frame: `*frame` is 0, evt->type is
+/// PICO_EVENT_NONE, and the frame keeps its deadline. Otherwise `*frame`
+/// is 1 (an event, or the tick of the frame).
+/// @param evt where to save the event data, or NULL to ignore
+/// @param type type of event to wait for (PICO_EVENT_ANY for any)
+/// @param max time limit in milliseconds, or -1 for none
+/// @param frame where to save whether the wait was a frame, or NULL
+/// @return elapsed time in milliseconds (delta time)
+int pico_input_event_max (Pico_Event* evt, int type, int max, int* frame);
+
+/// @brief Stops the program until a matching event occurs or a timeout is reached.
+/// All input functions delegate to this one.
+/// Internal events (quit/exit, window resize, ctrl+zoom/scroll/grid) are
+/// handled automatically and never forwarded.
+/// On timeout, evt->type is set to PICO_EVENT_NONE.
+/// @include event_timeout.c
+/// @param evt where to save the event data, or NULL to ignore
+/// @param type type of event to wait for (PICO_EVENT_ANY for any)
+/// @param timeout time limit in milliseconds, or -1 to wait forever
+/// @return elapsed time in milliseconds (delta time)
+/// @sa pico_input_event
+int pico_input_event_timeout (Pico_Event* evt, int type, int timeout);
+
+/// @brief Blocks in an event loop until the window is closed.
+/// Equivalent to `pico_input_event(NULL, PICO_EVENT_QUIT)`.
+void pico_input_loop (void);
+
+/// @brief Ends the current wait for an event, from any thread.
+/// Pushes an event that pico does not forward: the wait returns with
+/// PICO_EVENT_NONE, and a paced frame (expert mode) does not advance its
+/// clock for it. Safe to call from another thread (`SDL_PushEvent`).
+void pico_input_wake (void);
+
+/// @}
+
+/// @defgroup Output
+/// @brief Draw primitives, play sounds, etc.
+/// @{
+
+/// @brief Clears the current layer with the color set by
+/// @ref pico_set_effect_color, then cascades the clear down to every
+/// descendant layer flagged with scene.clear (see @ref pico_layer_empty).
+void pico_output_clear (void);
+
+/// @brief Draws an image.
+/// @param path path to the image file
+/// The image is loaded once per path and kept until @ref pico_close.
+/// @param rect target position and dimension (mode determines coordinates)
+/// @sa pico_layer_image
+void pico_output_draw_image (const char* path, Pico_Rel_Rect rect);
+
+/// @brief Draws a line.
+/// @param p1 first endpoint position (mode determines coordinates)
+/// @param p2 second endpoint position (mode determines coordinates)
+void pico_output_draw_line (Pico_Rel_Pos p1, Pico_Rel_Pos p2);
+
+/// @brief Draws a single pixel.
+/// @param pos drawing position (mode determines coordinates)
+void pico_output_draw_pixel (Pico_Rel_Pos pos);
+
+/// @brief Draws a batch of pixels.
+/// @param n number of positions
+/// @param ps array of positions (mode determines coordinates)
+void pico_output_draw_pixels (int n, const Pico_Rel_Pos* ps);
+
+/// @brief Draws a layer onto the current layer.
+/// @param layer layer to draw
+/// @param rect target position and dimension (mode determines
+///        coordinates); NULL uses the layer's scene.dst defaults
+///        (full bounds in cur).
+void pico_output_draw_layer (Pico_Layer* layer, const Pico_Rel_Rect* rect);
+
+/// @brief Draws a rectangle.
+/// @param rect rectangle to draw (mode determines coordinates);
+///        omitting w or h (0) copies the other dimension in
+///        absolute pixels, drawing a square
+void pico_output_draw_rect (Pico_Rel_Rect rect);
+
+/// @brief Draws a triangle.
+/// @param p1 first vertex position (mode determines coordinates)
+/// @param p2 second vertex position (mode determines coordinates)
+/// @param p3 third vertex position (mode determines coordinates)
+void pico_output_draw_tri (Pico_Rel_Pos p1, Pico_Rel_Pos p2, Pico_Rel_Pos p3);
+
+/// @brief Draws an ellipse.
+/// @param rect bounding rectangle (mode determines coordinates);
+///        omitting w or h (0) copies the other dimension in
+///        absolute pixels, drawing a circle
+void pico_output_draw_oval (Pico_Rel_Rect rect);
+
+/// @brief Draws a polygon.
+/// @param n number of vertices
+/// @param ps array of vertex positions (mode determines coordinates)
+void pico_output_draw_poly (int n, const Pico_Rel_Pos* ps);
+
+/// @brief Draws text.
+/// Each distinct (font, height, color, text) is rasterized once and
+/// kept until @ref pico_close. For text that keeps changing (clock,
+/// counters), every distinct string accumulates a texture: prefer
+/// @ref pico_layer_text and free each layer when its text changes.
+/// @param text text to draw
+/// @param rect drawing rectangle (mode determines coordinates)
+void pico_output_draw_text (const char* text, Pico_Rel_Rect rect);
+
+/// @brief Shows what has been drawn onto the screen.
+/// Only does anything on expert mode.
+/// @param layers If non-zero, composites the layer hierarchy onto
+/// window.tex before mirroring to the framebuffer. In non-expert
+/// mode `layers` must be 1 (asserted).
+/// @sa pico_set_expert
+void pico_output_present (int layers);
+
+/// @brief Composites the layer hierarchy (window's children, including
+/// world) onto window.tex. Called automatically by pico_output_present
+/// in non-expert mode.
+void pico_output_draw_layers (void);
+
+/// @brief Draws a video frame (all-in-one).
+/// Auto-syncs to elapsed time internally. The video is opened once per
+/// path and kept until @ref pico_close.
+/// @param path path to the Y4M video file
+/// @param rect target position and dimension
+/// @return 1 if frame drawn, or 0 at EOF
+int pico_output_draw_video (const char* path, Pico_Rel_Rect rect);
+
+/// @brief Takes a screenshot of a layer.
+/// @param layer layer to capture (NULL uses current layer)
+/// @param path screenshot filepath (NULL uses timestamp in the name)
+/// @param rect region to capture (NULL captures full layer)
+/// @return the filepath of the screenshot
+const char* pico_output_screenshot (Pico_Layer* layer, const char* path, const Pico_Rel_Rect* rect);
+
+/// @brief Plays a sound.
+/// @param sound sound to play
+/// @sa pico_sound_load
+void pico_output_sound (Pico_Sound* sound);
+
+/// @brief Plays a sound from an audio file.
+/// The file is loaded once per path and kept until @ref pico_close.
+/// @param path path to the audio file
+/// @sa pico_output_sound
+void pico_output_sound_path (const char* path);
+
+/// @}
+
+/// @defgroup State
+/// @brief All getters and setters.
+/// @{
+
+// GET
+
+/// @brief Gets the entire pencil state of the current layer.
+/// @param pencil output struct populated with pencil state
+/// @sa pico_set_pencil
+Pico_Layer_Pencil pico_get_pencil       (void);
+Pico_Color  pico_get_pencil_color (void);
+/// @brief Gets the part of the pencil for shapes.
+Pico_Pencil_Shape pico_get_pencil_shape (void);
+PICO_STYLE  pico_get_pencil_shape_style (void);
+/// @brief Gets the part of the pencil for text.
+Pico_Pencil_Text  pico_get_pencil_text  (void);
+Pico_Font*  pico_get_pencil_text_font  (void);
+/// @brief Gets whether text is drawn with smooth (anti-aliased) edges.
+int         pico_get_pencil_text_smooth (void);
+/// @brief Gets whether text is drawn in bold (synthesized from the font).
+int         pico_get_pencil_text_bold   (void);
+/// @brief Gets whether text is drawn in italic (synthesized from the font).
+int         pico_get_pencil_text_italic (void);
+
+/// @brief Gets the state of auto aids.
+/// @return 1 if enabled, or 0 otherwise
+/// @sa pico_set_aids
+int pico_get_aids (void);
+
+/// @brief Gets the state of expert mode.
+/// @param fps optional pointer to receive fps value (NULL to ignore)
+/// @return 1 if enabled, or 0 otherwise
+/// @sa pico_set_expert
+int pico_get_expert (int* fps);
+
+/// @brief Gets the dimensions of the given image.
+/// @param dim optional dim with w/h to complete (NULL returns raw dimensions)
+/// @param path image filepath
+/// @return absolute dimensions (missing w or h filled based on aspect ratio)
+Pico_Abs_Dim pico_get_image (Pico_Rel_Dim* dim, const char* path);
+
+/// @brief Gets the dimensions of the image of a layer (its dim).
+/// @param dim optional dim with w/h to complete (NULL returns raw dimensions)
+/// @param layer the layer (e.g., of pico_layer_image)
+/// @return absolute dimensions (missing w or h filled based on aspect ratio)
+/// @sa pico_get_image
+Pico_Abs_Dim pico_get_image_layer (Pico_Rel_Dim* dim, Pico_Layer* layer);
+
+/// @brief Gets the pixels of a layer, as the screenshot reads them.
+/// Reads back from the GPU (it waits for the renderer): not for every frame.
+/// A layer that is not a render target (an image) is copied as it is,
+/// alpha included.
+/// @param layer the layer (NULL uses the current layer)
+/// @param rect region of the layer (NULL for the whole layer)
+/// @param dim optional pointer that receives the size of the result
+/// @return RGBA pixels, rows from top to bottom (malloc'ed: the caller frees)
+/// @sa pico_layer_pixmap
+Pico_Color* pico_get_pixmap (Pico_Layer* layer, const Pico_Rel_Rect* rect, Pico_Abs_Dim* dim);
+
+/// @brief Gets the pixels of an image file (decoded, no texture).
+/// @param path image filepath
+/// @param rect region of the image (NULL for the whole image)
+/// @param dim optional pointer that receives the size of the result
+/// @return RGBA pixels, rows from top to bottom (malloc'ed: the caller frees)
+/// @sa pico_get_pixmap
+Pico_Color* pico_get_pixmap_path (const char* path, const Pico_Rel_Rect* rect, Pico_Abs_Dim* dim);
+
+/// @brief Gets the current layer.
+/// @return current layer
+/// @sa pico_set_layer
+Pico_Layer* pico_get_layer (void);
+
+/// @brief Gets the entire effect state of the current layer.
+/// @param effect output struct populated with effect state
+/// @sa pico_set_effect
+Pico_Layer_Effect pico_get_effect          (void);
+unsigned char pico_get_effect_alpha    (void);
+Pico_Color    pico_get_effect_color    (void);
+PICO_FLIP     pico_get_effect_flip     (void);
+int           pico_get_effect_grid     (void);
+Pico_Rot      pico_get_effect_rotate   (void);
+
+/// @brief Gets video properties of a video layer.
+/// @param rect optional rect with w/h to complete (NULL ok)
+/// @param layer video layer (see @ref pico_layer_video)
+/// @return video properties (dim, fps, frame, done)
+/// @sa pico_set_video
+/// @sa pico_get_video_path
+Pico_Video pico_get_video (Pico_Rel_Rect* rect, Pico_Layer* layer);
+
+/// @brief Gets video properties of a video file.
+/// Addresses the video played by @ref pico_output_draw_video for the
+/// same path (opened once, kept until @ref pico_close).
+/// @param rect optional rect with w/h to complete (NULL ok)
+/// @param path path to the Y4M video file
+/// @return video properties (dim, fps, frame, done)
+/// @sa pico_get_video
+/// @sa pico_get_image
+Pico_Video pico_get_video_path (Pico_Rel_Rect* rect, const char* path);
+
+///////////////////////////////////////////////////////////////////////////////
+
+/// @brief Gets the world layer (the default drawing target).
+Pico_Layer* pico_layer_world (void);
+
+/// @brief Gets the window layer (root of the layer hierarchy).
+Pico_Layer* pico_layer_window (void);
+
+/// @brief Creates a layer from a pixmap.
+/// @param up parent layer to attach to (NULL leaves it detached)
+/// @param dim pixmap dimensions
+/// @param pixels RGBA pixel data (copied)
+/// @return new layer; release with @ref pico_layer_free
+Pico_Layer* pico_layer_pixmap (Pico_Layer* up, Pico_Abs_Dim dim,
+                               const Pico_Color* pixels);
+
+/// @brief Creates an empty layer.
+/// @param up    parent layer to attach to (NULL leaves it detached)
+/// @param clear cascade-clear flag: when set, the layer is cleared
+///              whenever an ancestor's @ref pico_output_clear cascades
+/// @param dim   layer dimensions; '%' resolves against parent
+///              `up`'s scene.dim (or current layer if up==NULL)
+/// @param tile  optional tile dimensions (NULL for none)
+/// @return new layer; release with @ref pico_layer_free
+Pico_Layer* pico_layer_empty (
+    Pico_Layer* up, int clear, Pico_Rel_Dim dim, Pico_Rel_Dim* tile
+);
+
+/// @brief Creates a layer from an image file.
+/// @param up parent layer to attach to (NULL leaves it detached)
+/// @param path path to the image file
+/// @return new layer; release with @ref pico_layer_free
+Pico_Layer* pico_layer_image (Pico_Layer* up, const char* path);
+
+/// @brief Creates a layer from a screenshot of a layer.
+/// Captures the same pixels as pico_output_screenshot, but stores
+/// them in a new layer instead of a PNG file.
+/// @param up parent layer to attach to (NULL leaves it detached)
+/// @param src layer to capture (NULL uses current layer)
+/// @param rect region to capture (NULL captures full layer)
+/// @return new layer; release with @ref pico_layer_free
+Pico_Layer* pico_layer_screenshot (Pico_Layer* up, Pico_Layer* src,
+                                   const Pico_Rel_Rect* rect);
+
+/// @brief Creates a sub-layer (crop) from an existing layer.
+/// Shares the source's texture — no copy. The source cannot be freed
+/// nor resized (@ref pico_set_scene_dim, @ref pico_set_scene_dim_tile
+/// with a dim, @ref pico_set_scene, @ref pico_set_dim) while a
+/// sub-layer of it is alive.
+/// @param up parent layer to attach to (NULL leaves it detached)
+/// @param src source layer (must not be a sub-layer)
+/// @param crop source rectangle within `src`
+/// @return new layer; release with @ref pico_layer_free
+Pico_Layer* pico_layer_sub (Pico_Layer* up, Pico_Layer* src,
+                            const Pico_Rel_Rect* crop);
+
+/// @brief Creates a layer from text.
+/// @param up parent layer to attach to (NULL leaves it detached)
+/// @param dim text dimensions; `h` is the font height
+/// @param text the text to render
+/// @note Uses current font and draw color
+/// @return new layer; release with @ref pico_layer_free
+Pico_Layer* pico_layer_text (Pico_Layer* up, Pico_Rel_Dim dim,
+                             const char* text);
+
+/// @brief Creates a video layer from a Y4M file.
+/// @param up parent layer to attach to (NULL leaves it detached)
+/// @param path path to the Y4M video file
+/// @return new layer; release with @ref pico_layer_free
+/// @sa pico_set_video
+Pico_Layer* pico_layer_video (Pico_Layer* up, const char* path);
+
+/// @brief Frees a layer created by `pico_layer_*`.
+/// The layer is removed from its parent, if attached. Asserts that it
+/// has no children, is not the current layer, has no live sub-layers,
+/// and is neither the world nor the window layer.
+/// @param layer layer to free
+void pico_layer_free (Pico_Layer* layer);
+
+///////////////////////////////////////////////////////////////////////////////
+
+/// @brief Loads a font from a TTF file.
+/// @param path path to the font file
+/// @return new font; release with @ref pico_font_free
+/// @sa pico_set_pencil_text_font
+Pico_Font* pico_font_load (const char* path);
+
+/// @brief Frees a font created by @ref pico_font_load.
+/// No layer pencil may still reference it.
+/// @param font font to free
+void pico_font_free (Pico_Font* font);
+
+/// @brief Loads a sound from an audio file.
+/// @param path path to the audio file
+/// @return new sound; release with @ref pico_sound_free
+/// @sa pico_output_sound
+Pico_Sound* pico_sound_load (const char* path);
+
+/// @brief Frees a sound created by @ref pico_sound_load.
+/// @param sound sound to free
+void pico_sound_free (Pico_Sound* sound);
+
+///////////////////////////////////////////////////////////////////////////////
+
+/// @brief Gets the keyboard state (current modifier flags).
+/// @return keyboard state with modifier flags (key is 0 when polling)
+Pico_Keyboard pico_get_keyboard (void);
+
+/// @brief Gets the mouse state.
+/// @param layer layer; NULL = cur
+/// @param pos template: `pos->mode` ('!','%','#') and `pos->anchor` are
+///            read on input; `pos->x` / `pos->y` are filled on output.
+/// @return mouse state (mode + anchor + x/y + buttons) expressed in `layer`'s frame
+/// @sa pico_set_mouse
+Pico_Mouse pico_get_mouse (Pico_Layer* layer, Pico_Rel_Pos* pos);
+
+/// @brief Gets the amount of ticks that passed since pico was initialized.
+/// @return elapsed time in milliseconds
+Uint32 pico_get_now (void);
+
+/// @brief Gets the dimensions of the given text.
+/// Shares the cache of @ref pico_output_draw_text.
+/// @param dim dim with h for font size (mode '!' or '%'),
+///            w filled in
+/// @param text text to measure
+/// @return absolute dimensions
+Pico_Abs_Dim pico_get_text (Pico_Rel_Dim* dim, const char* text);
+
+/// @brief Gets the entire scene state of the current layer.
+/// @param scene output struct populated with scene state
+/// @sa pico_set_scene
+void          pico_get_scene       (Pico_Layer_Scene* scene);
+Pico_Rel_Rect pico_get_scene_clip  (void);
+Pico_Abs_Dim  pico_get_scene_dim   (void);
+Pico_Rel_Rect pico_get_scene_dst   (void);
+PICO_FIT      pico_get_scene_fit   (void);
+int           pico_get_scene_clear (void);
+Pico_Rel_Rect pico_get_scene_src   (void);
+Pico_Abs_Dim  pico_get_scene_tile  (void);
+
+/// @brief Gets the entire application state.
+/// @sa pico_set_app
+Pico_App     pico_get_app        (void);
+Pico_Abs_Dim pico_get_app_dim    (void);
+int          pico_get_app_fs     (void);
+/// @brief Gets the size of the display, fullscreen or not.
+Pico_Abs_Dim pico_get_app_screen (void);
+int          pico_get_app_show   (void);
+const char*  pico_get_app_title  (void);
+
+// SET
+
+/// @brief Sets both window and world to the same dimensions.
+/// @param dim dimensions for both window and world
+/// @note Asserts if the window or the world has live sub-layers
+///       (see @ref pico_layer_sub).
+/// @sa pico_set_app
+/// @sa pico_set_scene_dim
+void pico_set_dim (Pico_Rel_Dim dim);
+
+/// @brief Sets the entire pencil state of the current layer.
+/// @param pencil new pencil state
+/// @sa pico_get_pencil
+void pico_set_pencil       (Pico_Layer_Pencil pencil);
+void pico_set_pencil_color (Pico_Color color);
+/// @brief Sets the part of the pencil for shapes.
+void pico_set_pencil_shape (Pico_Pencil_Shape shape);
+void pico_set_pencil_shape_style (PICO_STYLE style);
+/// @brief Sets the part of the pencil for text.
+void pico_set_pencil_text  (Pico_Pencil_Text text);
+void pico_set_pencil_text_font  (Pico_Font* font);
+/// @brief Sets the pencil font from a TTF file.
+/// The font is loaded once per path and kept until @ref pico_close.
+/// @param path path to the font file (NULL selects the built-in font)
+void pico_set_pencil_text_font_path (const char* path);
+/// @brief Sets whether text is drawn with smooth (anti-aliased) edges.
+/// Off by default: glyphs have hard edges, as in pixel art.
+void pico_set_pencil_text_smooth (int on);
+/// @brief Sets whether text is drawn in bold, synthesized from the current
+/// font (no separate file). Off by default.
+void pico_set_pencil_text_bold   (int on);
+/// @brief Sets whether text is drawn in italic, synthesized from the
+/// current font (no separate file). Off by default.
+void pico_set_pencil_text_italic (int on);
+
+/// @brief Toggles auto aids (quit/exit, window resize, ctrl+keys).
+/// @param on 1 to enable, 0 to disable
+/// @sa pico_get_aids
+void pico_set_aids (int on);
+
+/// @brief Toggles expert mode (manual present, frame pacing).
+/// @param on 1 to enable, 0 to disable
+/// @param fps frame rate hint (-1 = unlimited, 0 = block on event, N>0 = fixed FPS)
+/// @return frame period in ms: -1 = block forever, 0 = immediate, N>0 = frame period
+/// @sa pico_get_expert
+int pico_set_expert (int on, int fps);
+
+/// @brief Switches the current render-target layer.
+/// @param layer layer to draw onto
+/// @return previous layer
+/// @sa pico_get_layer
+Pico_Layer* pico_set_layer (Pico_Layer* layer);
+
+/// @brief Warps the mouse cursor to the given relative position.
+/// Symmetric to @ref pico_get_mouse: a Pos returned by `pico_get_mouse`
+/// (any mode) round-trips through `pico_set_mouse`.
+/// @param layer layer; NULL = cur. `pos` is interpreted in `layer`'s frame.
+/// @param pos target position; `pos->mode` is one of '!' pixels,
+///        '%' percentage, '#' tiles.
+/// @sa pico_get_mouse
+void pico_set_mouse (Pico_Layer* layer, Pico_Rel_Pos pos);
+
+/// @brief Sets the entire effect state of the current layer.
+/// @param effect new effect state
+/// @sa pico_get_effect
+void pico_set_effect          (Pico_Layer_Effect effect);
+void pico_set_effect_alpha    (unsigned char alpha);
+void pico_set_effect_color    (Pico_Color color);
+void pico_set_effect_flip     (PICO_FLIP flip);
+void pico_set_effect_grid     (int on);
+void pico_set_effect_rotate   (Pico_Rot rotate);
+
+/// @brief Syncs a video layer to a target frame.
+/// Supports forward and backward seeking.
+/// @param layer video layer (see @ref pico_layer_video)
+/// @param frame target frame number
+/// @return 1 if frame is valid, or 0 past EOF
+/// @sa pico_get_video
+int pico_set_video (Pico_Layer* layer, int frame);
+
+/// @brief Sets the entire scene state of the current layer.
+/// @param scene new scene state
+/// @note pico_set_scene, pico_set_scene_dim, and pico_set_scene_dim_tile
+///       (with a dim) replace the texture of the layer: they assert
+///       ("cannot resize a layer with live sub-layers") if the layer is
+///       the source of a live sub-layer (see @ref pico_layer_sub), which
+///       borrows that texture.
+/// @sa pico_get_scene
+void pico_set_scene       (Pico_Layer_Scene scene);
+void pico_set_scene_clip  (Pico_Rel_Rect clip);
+void pico_set_scene_dim   (Pico_Rel_Dim dim);
+void pico_set_scene_dst   (Pico_Rel_Rect dst);
+/// @brief Sets how the layer is placed in its target when their
+/// proportions differ (see @ref PICO_FIT).
+void pico_set_scene_fit (PICO_FIT fit);
+/// @brief Sets the cascade-clear flag of the current layer (cleared when
+/// an ancestor's @ref pico_output_clear cascades). Not allowed on
+/// world / window / sub-layers.
+void pico_set_scene_clear (int on);
+void pico_set_scene_src   (Pico_Rel_Rect src);
+void pico_set_scene_tile  (Pico_Abs_Dim tile);
+/// @brief Sets scene dim and/or tile jointly (see §7 mode matrix).
+/// Either pointer may be NULL; tile-only resolves against current dim.
+void pico_set_scene_dim_tile (const Pico_Rel_Dim* dim, const Pico_Rel_Dim* tile);
+
+/// @brief Sets the entire window state.
+/// @param win new window state
+/// @sa pico_get_app
+void pico_set_app       (Pico_App win);
+void pico_set_app_dim   (Pico_Rel_Dim dim);
+void pico_set_app_fs    (int fs);
+void pico_set_app_show  (int on);
+void pico_set_app_title (const char* title);
+
+/// @}
+
+/// @defgroup Utils
+/// @brief Utilities for users
+/// @{
+
+/// @brief Projects a dimension from `L_fr`'s frame into `L_to`'s frame.
+/// Either layer may be NULL (== cur). Each layer must be cur, an
+/// ancestor, or a descendant of cur via `hier.up`. Siblings (neither
+/// is ancestor of the other) project via cur in two steps.
+/// @param L_to target layer; NULL = cur
+/// @param to result template (mode set on input); written in L_to's frame
+/// @param L_fr source layer; NULL = cur
+/// @param fr dimension in L_fr's frame
+void pico_cv_dim (
+    Pico_Layer* L_to, Pico_Rel_Dim* to,
+    Pico_Layer* L_fr, const Pico_Rel_Dim* fr
+);
+
+/// @brief Projects a position from `L_fr`'s frame into `L_to`'s frame.
+/// Either layer may be NULL (== cur). Siblings project via cur.
+/// @param L_to target layer; NULL = cur
+/// @param to result template (mode/anchor set on input); written in L_to
+/// @param L_fr source layer; NULL = cur
+/// @param fr position in L_fr's frame
+void pico_cv_pos (
+    Pico_Layer* L_to, Pico_Rel_Pos* to,
+    Pico_Layer* L_fr, const Pico_Rel_Pos* fr
+);
+
+/// @brief Projects a rectangle from `L_fr`'s frame into `L_to`'s frame.
+/// Either layer may be NULL (== cur). Siblings project via cur.
+/// @param L_to target layer; NULL = cur
+/// @param to result template (mode/anchor set on input); written in L_to
+/// @param L_fr source layer; NULL = cur
+/// @param fr rectangle in L_fr's frame
+void pico_cv_rect (
+    Pico_Layer* L_to, Pico_Rel_Rect* to,
+    Pico_Layer* L_fr, const Pico_Rel_Rect* fr
+);
+
+/// @brief Composes a child rect onto a parent rect.
+/// Returns a flat rect (no chain) that resolves to the same absolute
+/// coords as `in` interpreted relative to `out`. Mode and anchor of
+/// `in` are preserved; numeric x/y/w/h are re-expressed within the
+/// current scene.
+/// @param out parent rectangle (relative to current scene)
+/// @param in child rectangle (relative to `out`)
+/// @return flat rectangle, no parent reference needed
+Pico_Rel_Rect pico_in_rect (Pico_Rel_Rect out, Pico_Rel_Rect in);
+
+/// @brief Composes a child position onto a parent rect.
+/// Mode and anchor of `in` are preserved.
+/// @param out parent rectangle (relative to current scene)
+/// @param in child position (relative to `out`)
+/// @return flat position, no parent reference needed
+Pico_Rel_Pos pico_in_pos (Pico_Rel_Rect out, Pico_Rel_Pos in);
+
+/// @brief Composes a child dimension onto a parent rect.
+/// Mode of `in` is preserved.
+/// @param out parent rectangle (relative to current scene)
+/// @param in child dimension (relative to `out`)
+/// @return flat dimension, no parent reference needed
+Pico_Rel_Dim pico_in_dim (Pico_Rel_Rect out, Pico_Rel_Dim in);
+
+/// @brief Checks if two points fall on the same pixel.
+/// Each side can be in cur or in a descendant of cur. Both points
+/// must be non-NULL. Comparison is on rounded integer pixel values.
+/// @return 1 if rounded (x,y) of p1 equals that of p2, or 0 otherwise
+/// @sa pico_vs_pos_rect
+int pico_vs_pos_pos (
+    Pico_Layer* L1, Pico_Rel_Pos* p1,
+    Pico_Layer* L2, Pico_Rel_Pos* p2
+);
+
+/// @brief Checks if a point is inside a rectangle.
+/// Each side can be expressed in cur (Lx=NULL) or in a descendant of
+/// cur (Lx=layer). With L2 set and r2=NULL, the given layer's
+/// bounds (scene.dst in its parent) act as the rect. p1 must not be
+/// NULL.
+/// @return 1 if p1 is inside r2, or 0 otherwise
+/// @sa pico_vs_pos_pos pico_vs_rect_rect
+int pico_vs_pos_rect (
+    Pico_Layer* L1, Pico_Rel_Pos*  p1,
+    Pico_Layer* L2, Pico_Rel_Rect* r2
+);
+
+/// @brief Checks if a point is inside a rectangle (mirror of pos_rect).
+/// Equivalent to pico_vs_pos_rect(L2, p2, L1, r1). r1 may be NULL with
+/// L1 set (uses the given layer's bounds) or both NULL (uses cur's
+/// bounds). p2 must not be NULL.
+/// @return 1 if p2 is inside r1, or 0 otherwise
+/// @sa pico_vs_pos_rect
+int pico_vs_rect_pos (
+    Pico_Layer* L1, Pico_Rel_Rect* r1,
+    Pico_Layer* L2, Pico_Rel_Pos*  p2
+);
+
+/// @brief Checks if two rectangles overlap.
+/// Each side can be expressed in cur (Lx=NULL) or in a descendant of
+/// cur. With Lx set and the rect NULL, the given layer's bounds act
+/// as the rect for that side.
+/// @return 1 if r1 and r2 overlap, or 0 otherwise
+/// @sa pico_vs_pos_rect
+int pico_vs_rect_rect (
+    Pico_Layer* L1, Pico_Rel_Rect* r1,
+    Pico_Layer* L2, Pico_Rel_Rect* r2
+);
+
+/// @brief Makes a color darker by the specified percentage.
+/// @param clr the original color
+/// @param pct percentage to darken (0.0-1.0); negative values lighten
+/// @return the darkened color
+/// @sa pico_color_lighter
+Pico_Color pico_color_darker (Pico_Color clr, float pct);
+
+/// @brief Makes a color lighter by the specified percentage.
+/// @param clr the original color
+/// @param pct percentage to lighten (0.0-1.0); negative values darken
+/// @return the lightened color
+/// @sa pico_color_darker
+Pico_Color pico_color_lighter (Pico_Color clr, float pct);
+
+/// @brief Mixes two colors by averaging their RGB components.
+/// @param c1 first color
+/// @param c2 second color
+/// @return the mixed color
+/// @sa pico_color_darker
+/// @sa pico_color_lighter
+Pico_Color pico_color_mix (Pico_Color c1, Pico_Color c2);
+
+/// @brief Returns a copy of the color with alpha set to the given value.
+/// @param clr the original color
+/// @param a alpha value (0-255)
+/// @return copy of clr with .a = a
+Pico_Color pico_color_alpha (Pico_Color clr, Uint8 a);
+
+/// @brief Converts a hex integer to a color.
+/// @param hex 0xRRGGBB (24-bit, alpha=0xFF) or 0xRRGGBBAA (32-bit)
+/// @return the corresponding color
+/// @sa pico_color_darker
+/// @sa pico_color_lighter
+Pico_Color pico_color_hex (uint32_t hex);
+
+/// @}
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif // PICO_H
+
