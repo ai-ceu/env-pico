@@ -16,13 +16,17 @@ static void ceu_draw_layer (Pico_Layer* layer, Ceu_Rect r) {
 
 // Each frame emits the time, and then `:draw`, between a clear and a present.
 // For tests, CEU_FRAMES=n:ms:path runs `n` frames of `ms` each, with no wait,
-// and saves the last one.
+// and saves the last one. CEU_CLICK=f emits one `:mouse.button.dn` before the
+// frame `f`, counted from 1.
 int main (void) {
     int  n = -1, ms = 0;
     char path[256] = "";
     if (getenv("CEU_FRAMES")) {
         sscanf(getenv("CEU_FRAMES"), "%d:%d:%255s", &n, &ms, path);
     }
+
+    int click = getenv("CEU_CLICK") ? atoi(getenv("CEU_CLICK")) : 0;
+    int frame = 0;
 
     ceu_go(0);
     pico_set_expert(1, 30);
@@ -32,6 +36,10 @@ int main (void) {
         pico_input_event_timeout(&e, PICO_EVENT_ANY, ms ? 0 : -1);
         if (e.type == PICO_EVENT_QUIT) {
             break;
+        }
+        frame++;
+        if (e.type==PICO_EVENT_MOUSE_BUTTON_DN || frame==click) {
+            ceu_emit(EVT_mouse_button_dn, NULL);
         }
         Uint64 now = SDL_GetPerformanceCounter();
         Ceu_clock us = ms ? ms*1000L : (now-old) * 1000000 / SDL_GetPerformanceFrequency();
