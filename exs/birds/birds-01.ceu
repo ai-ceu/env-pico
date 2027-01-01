@@ -8,7 +8,7 @@ pico.open &[
 pin up = pico.layer.image <- [ path="res/bird-up.png" ]
 pin dn = pico.layer.image <- [ path="res/bird-dn.png" ]
 
-task Bird (y :real, speed :real) {
+task Bird (y :float, speed :float) -> :never {
     var xx  = 0.0
     var yy  = y
     var img = dn
@@ -29,4 +29,4 @@ task Bird (y :real, speed :real) {
 spawn Bird(0.33, 0.15)
 spawn Bird(0.66, 0.30)
 
-await false
+await :never
