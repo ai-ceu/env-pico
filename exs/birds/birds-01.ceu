@@ -8,8 +8,8 @@ pico.open &[
 pin up = pico.layer.image <- [ path="res/bird-up.png" ]
 pin dn = pico.layer.image <- [ path="res/bird-dn.png" ]
 
-task Bird (y, speed) {
-    var xx  = 0
+task Bird (y :real, speed :real) {
+    var xx  = 0.0
     var yy  = y
     var img = dn
     par {
