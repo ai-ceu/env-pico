@@ -9,9 +9,24 @@ static void ceu_open (Ceu_App app) {
     pico_open(&a);
 }
 
+static Pico_Rel_Rect ceu_rect (Ceu_Rect r) {
+    return (Pico_Rel_Rect) { r.mode, {r.x,r.y,r.w,r.h}, PICO_ANCHOR_C };
+}
+
 static void ceu_draw_layer (Pico_Layer* layer, Ceu_Rect r) {
-    Pico_Rel_Rect rect = { r.mode, {r.x,r.y,r.w,r.h}, PICO_ANCHOR_C };
+    Pico_Rel_Rect rect = ceu_rect(r);
     pico_output_draw_layer(layer, &rect);
+}
+
+static Ceu_Dim ceu_get_image (Pico_Layer* layer, Ceu_Dim d) {
+    Pico_Rel_Dim dim = { .mode=d.mode, {d.w,d.h} };
+    pico_get_image_layer(&dim, layer);
+    return (Ceu_Dim) { d.mode, dim.w, dim.h };
+}
+
+static bool ceu_vs_rect_rect (Ceu_Rect r1, Ceu_Rect r2) {
+    Pico_Rel_Rect a = ceu_rect(r1), b = ceu_rect(r2);
+    return pico_vs_rect_rect(NULL, &a, NULL, &b);
 }
 
 // Each frame emits the time, and then `:draw`, between a clear and a present.
