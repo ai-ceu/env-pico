@@ -1,5 +1,5 @@
-// Ceu: the main loop of pico, and the conversions of records, included by
-// `env.ceu`.
+// Ceu: the functions of `env.ceu` that are larger, and the conversions of
+// records.
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,50 +29,54 @@ static bool ceu_vs_rect_rect (Ceu_Rect r1, Ceu_Rect r2) {
     return pico_vs_rect_rect(NULL, &a, NULL, &b);
 }
 
-// Each frame emits the time, and then `:draw`, between a clear and a present.
 // For tests, CEU_FRAMES=n:ms:path runs `n` frames of `ms` each, with no wait,
 // and saves the last one. CEU_CLICK=f emits one `:mouse.button.dn` before the
 // frame `f`, counted from 1.
-int main (void) {
-    int  n = -1, ms = 0;
-    char path[256] = "";
-    if (getenv("CEU_FRAMES")) {
-        sscanf(getenv("CEU_FRAMES"), "%d:%d:%255s", &n, &ms, path);
-    }
+static struct {
+    int  n, ms, click, frame;
+    char path[256];
+    Pico_Event e;
+    Uint64 old;
+} ceu_f;
 
-    int click = getenv("CEU_CLICK") ? atoi(getenv("CEU_CLICK")) : 0;
-    int frame = 0;
-
-    ceu_go(0);
-    pico_set_expert(1, 30);
-    Uint64 old = SDL_GetPerformanceCounter();
-    while (n != 0) {
-        Pico_Event e;
-        pico_input_event_timeout(&e, PICO_EVENT_ANY, ms ? 0 : -1);
-        if (e.type == PICO_EVENT_QUIT) {
-            break;
+// Waits for an input or for the next frame, and returns the time that passed.
+static long ceu_frame (void) {
+    if (ceu_f.old == 0) {
+        ceu_f.n = -1;
+        if (getenv("CEU_FRAMES")) {
+            sscanf(getenv("CEU_FRAMES"), "%d:%d:%255s", &ceu_f.n, &ceu_f.ms, ceu_f.path);
         }
-        frame++;
-        if (e.type==PICO_EVENT_MOUSE_BUTTON_DN || frame==click) {
-            ceu_emit(EVT_mouse_button_dn, NULL);
+        if (getenv("CEU_CLICK")) {
+            ceu_f.click = atoi(getenv("CEU_CLICK"));
         }
-        Uint64 now = SDL_GetPerformanceCounter();
-        Ceu_clock us = ms ? ms*1000L : (now-old) * 1000000 / SDL_GetPerformanceFrequency();
-        old = now;
-#ifdef CEU_CLOCK
-        ceu_clock(us);
-#endif
-        ceu_emit(EVT_clock, &us);
-        pico_output_clear();
-        ceu_emit(EVT_draw, NULL);
-        pico_output_present(1);
-        if (n > 0) {
-            n--;
-        }
+        pico_set_expert(1, 30);
+        ceu_f.old = SDL_GetPerformanceCounter();
     }
-    if (path[0]) {
-        pico_output_screenshot(NULL, path, NULL);
+    pico_input_event_timeout(&ceu_f.e, PICO_EVENT_ANY, ceu_f.ms ? 0 : -1);
+    ceu_f.frame++;
+    Uint64 now = SDL_GetPerformanceCounter();
+    long us = (now-ceu_f.old) * 1000000 / SDL_GetPerformanceFrequency();
+    ceu_f.old = now;
+    return ceu_f.ms ? ceu_f.ms*1000L : us;
+}
+
+static bool ceu_input (void) {
+    if (ceu_f.e.type==PICO_EVENT_MOUSE_BUTTON_DN || ceu_f.frame==ceu_f.click) {
+        ceu_emit(EVT_mouse_button_dn, NULL);
+    }
+    return ceu_f.e.type == PICO_EVENT_QUIT;
+}
+
+static bool ceu_draw (void) {
+    pico_output_clear();
+    ceu_emit(EVT_draw, NULL);
+    pico_output_present(1);
+    return ceu_f.frame == ceu_f.n;
+}
+
+static void ceu_close (void) {
+    if (ceu_f.path[0]) {
+        pico_output_screenshot(NULL, ceu_f.path, NULL);
     }
     pico_close();
-    return 0;
 }
