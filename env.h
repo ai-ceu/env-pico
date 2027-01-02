@@ -37,6 +37,7 @@ static struct {
     char path[256];
     Pico_Event e;
     Uint64 old;
+    long us;
 } ceu_f;
 
 // Waits for an input or for the next frame, and returns the time that passed.
@@ -57,21 +58,12 @@ static long ceu_frame (void) {
     Uint64 now = SDL_GetPerformanceCounter();
     long us = (now-ceu_f.old) * 1000000 / SDL_GetPerformanceFrequency();
     ceu_f.old = now;
-    return ceu_f.ms ? ceu_f.ms*1000L : us;
+    ceu_f.us = ceu_f.ms ? ceu_f.ms*1000L : us;
+    return ceu_f.us;
 }
 
-static bool ceu_input (void) {
-    if (ceu_f.e.type==PICO_EVENT_MOUSE_BUTTON_DN || ceu_f.frame==ceu_f.click) {
-        ceu_emit(EVT_mouse_button_dn, NULL);
-    }
-    return ceu_f.e.type == PICO_EVENT_QUIT;
-}
-
-static bool ceu_draw (void) {
-    pico_output_clear();
-    ceu_emit(EVT_draw, NULL);
-    pico_output_present(1);
-    return ceu_f.frame == ceu_f.n;
+static bool ceu_is_click (void) {
+    return ceu_f.e.type==PICO_EVENT_MOUSE_BUTTON_DN || ceu_f.frame==ceu_f.click;
 }
 
 static void ceu_close (void) {
